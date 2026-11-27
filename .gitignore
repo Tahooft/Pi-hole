@@ -1,0 +1,4 @@
+.env
+etc-pihole/
+etc-dnsmasq.d/
+dns-configuration-commands.log

@@ -1,0 +1,49 @@
+# Docker Compose setup for Pi-hole
+services:
+  pihole:
+    container_name: pihole
+    image: pihole/pihole:latest
+
+    ports:
+      # DNS ports
+      - "${PIHOLE_BIND_IP:?Set PIHOLE_BIND_IP in .env}:53:53/tcp"
+      - "${PIHOLE_BIND_IP:?Set PIHOLE_BIND_IP in .env}:53:53/udp"
+      # Web interface; HTTPS uses a self-signed certificate by default.
+      - "${PIHOLE_BIND_IP:?Set PIHOLE_BIND_IP in .env}:80:80/tcp"
+      - "${PIHOLE_BIND_IP:?Set PIHOLE_BIND_IP in .env}:443:443/tcp"
+      # DHCP is not enabled by this bridge-network setup. Adding port 67 alone
+      # is not sufficient; see README.md before enabling Pi-hole DHCP.
+      # Uncomment the line below if you are using Pi-hole as an NTP server:
+      # - "123:123/udp"
+
+    environment:
+      # Set the appropriate timezone for your location.
+      TZ: "${TZ:-Europe/Amsterdam}"
+      # Set this in .env. A strong, unique password is required.
+      FTLCONF_webserver_api_password: "${PIHOLE_ADMIN_PASSWORD:?Set PIHOLE_ADMIN_PASSWORD in .env}"
+      # Required when using Docker's default bridge network.
+      FTLCONF_dns_listeningMode: "all"
+
+    volumes:
+      # Persist Pi-hole databases and configuration across container upgrades.
+      - "./etc-pihole:/etc/pihole"
+      # For custom dnsmasq files, add:
+      # - "./etc-dnsmasq.d:/etc/dnsmasq.d"
+      # And set FTLCONF_misc_etc_dnsmasq_d: "true".
+
+    cap_add:
+      # NET_ADMIN is required when Pi-hole provides DHCP.
+      - NET_ADMIN
+      # SYS_TIME allows Pi-hole to act as an NTP client.
+      - SYS_TIME
+      # SYS_NICE optionally gives FTL more processing priority.
+      - SYS_NICE
+
+    healthcheck:
+      test: ["CMD-SHELL", "dig +short pi.hole @127.0.0.1 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    restart: unless-stopped
